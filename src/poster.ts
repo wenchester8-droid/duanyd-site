@@ -1,4 +1,4 @@
-import type { Lang } from './content';
+import { COPY, getLangMeta, type Lang } from './content';
 
 export function downloadProtestPoster(lang: Lang, clicks: number, roast: string): void {
   const width = 1200;
@@ -8,6 +8,9 @@ export function downloadProtestPoster(lang: Lang, clicks: number, roast: string)
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  const t = COPY[lang];
+  const isRtl = getLangMeta(lang).dir === 'rtl';
 
   // Obsidian backdrop
   ctx.fillStyle = '#09090b';
@@ -36,15 +39,12 @@ export function downloadProtestPoster(lang: Lang, clicks: number, roast: string)
   // Header metadata
   ctx.fillStyle = '#a1a1aa';
   ctx.font = '700 20px Menlo, Monaco, monospace';
-  ctx.fillText('DUANYD.COM // PUBLIC PROTEST POSTER', 64, 72);
+  ctx.textAlign = 'left';
+  ctx.fillText('DUANYD.COM // GLOBAL PROTEST', 64, 72);
 
   ctx.fillStyle = '#ff3b30';
   ctx.textAlign = 'right';
-  ctx.fillText(
-    lang === 'zh' ? `已踩 ${clicks.toLocaleString()} 次` : `${clicks.toLocaleString()} PROTESTS`,
-    width - 64,
-    72,
-  );
+  ctx.fillText(t.posterCountFmt(clicks.toLocaleString()), width - 64, 72);
   ctx.textAlign = 'left';
 
   // Divider line
@@ -78,22 +78,18 @@ export function downloadProtestPoster(lang: Lang, clicks: number, roast: string)
   ctx.stroke();
 
   ctx.fillStyle = '#fca5a5';
-  ctx.font = '600 26px "PingFang SC", "Helvetica Neue", sans-serif';
-  wrapCanvasText(ctx, roast, 92, 440, width - 184, 38);
+  ctx.font = '600 25px "PingFang SC", "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = isRtl ? 'right' : 'left';
+  wrapCanvasText(ctx, roast, isRtl ? width - 92 : 92, 440, width - 184, 38);
 
   // Footer
   ctx.fillStyle = '#71717a';
-  ctx.font = '600 20px "PingFang SC", Menlo, monospace';
-  ctx.fillText(
-    lang === 'zh'
-      ? '403 莫名封号 · $200 限额罚站 · 封杀客户端 · 台前安全说教'
-      : '403 ARBITRARY BANS · $200 5H LIMITS · CLIENT CRACKDOWN · SAFETY THEATER',
-    64,
-    574,
-  );
+  ctx.font = '600 19px "PingFang SC", "Helvetica Neue", Menlo, monospace';
+  ctx.textAlign = isRtl ? 'right' : 'left';
+  ctx.fillText(t.posterFooter, isRtl ? width - 64 : 64, 574);
 
   const link = document.createElement('a');
-  link.download = `fuck-anthropic-dario-${Date.now()}.png`;
+  link.download = `fuck-anthropic-dario-${lang}-${Date.now()}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
@@ -106,16 +102,17 @@ function wrapCanvasText(
   maxWidth: number,
   lineHeight: number,
 ): void {
-  const chars = Array.from(text);
+  const hasSpaces = text.includes(' ');
+  const tokens = hasSpaces ? text.split(/(\s+)/) : Array.from(text);
   let line = '';
   let currY = y;
   let lineCount = 0;
 
-  for (const ch of chars) {
-    const testLine = line + ch;
-    if (ctx.measureText(testLine).width > maxWidth && line.length > 0) {
-      ctx.fillText(line, x, currY);
-      line = ch;
+  for (const tok of tokens) {
+    const testLine = line + tok;
+    if (ctx.measureText(testLine).width > maxWidth && line.trim().length > 0) {
+      ctx.fillText(line.trim(), x, currY);
+      line = tok.trimStart();
       currY += lineHeight;
       lineCount += 1;
       if (lineCount >= 2) break;
@@ -123,7 +120,7 @@ function wrapCanvasText(
       line = testLine;
     }
   }
-  if (lineCount < 2 && line) {
-    ctx.fillText(line, x, currY);
+  if (lineCount < 2 && line.trim()) {
+    ctx.fillText(line.trim(), x, currY);
   }
 }

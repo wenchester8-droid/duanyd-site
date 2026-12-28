@@ -3,14 +3,23 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Check,
+  ChevronDown,
   Download,
   Flame,
-  Languages,
+  Globe,
   RefreshCw,
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
-import { COPY, type Lang } from './content';
+import {
+  COPY,
+  LANGUAGES,
+  LANG_STORAGE_KEY,
+  detectInitialLang,
+  getLangMeta,
+  type Lang,
+} from './content';
 import { downloadProtestPoster } from './poster';
 
 interface BurstParticle {
@@ -23,9 +32,106 @@ interface BurstParticle {
 const BASE_COUNTER = 1024;
 const STORAGE_KEY = 'duanyd_dario_clicks_v2';
 
+function LanguageDropdown({
+  lang,
+  onSelect,
+  variant,
+}: {
+  lang: Lang;
+  onSelect: (next: Lang) => void;
+  variant: 'dark' | 'light';
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const current = getLangMeta(lang);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const isDark = variant === 'dark';
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+          isDark
+            ? 'border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-zinc-400 hover:bg-zinc-800'
+            : 'border-[#d4ccb9] bg-[#ebe6db] text-[#191918] hover:bg-[#e1dacb]'
+        }`}
+      >
+        <Globe className="h-3.5 w-3.5 shrink-0" />
+        <span>{current.nativeName}</span>
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className={`absolute end-0 z-50 mt-2 w-44 overflow-hidden rounded-xl border py-1.5 shadow-2xl ${
+            isDark
+              ? 'border-zinc-700 bg-[#141417] text-zinc-100'
+              : 'border-[#d4ccb9] bg-[#f9f7f2] text-[#191918]'
+          }`}
+        >
+          {LANGUAGES.map((item) => {
+            const active = item.code === lang;
+            return (
+              <button
+                key={item.code}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onSelect(item.code);
+                  setOpen(false);
+                }}
+                className={`flex w-full cursor-pointer items-center justify-between px-3.5 py-2 text-start text-xs transition ${
+                  active
+                    ? isDark
+                      ? 'bg-[#ff3b30]/15 font-bold text-[#ff6961]'
+                      : 'bg-[#191918] font-bold text-[#f4f1ea]'
+                    : isDark
+                      ? 'hover:bg-zinc-800'
+                      : 'hover:bg-[#ebe6db]'
+                }`}
+              >
+                <span>{item.nativeName}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="font-mono-code text-[10px] opacity-60">{item.shortLabel}</span>
+                  {active && <Check className="h-3.5 w-3.5" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function App() {
-  const [lang, setLang] = useState<Lang>('zh');
+  const [lang, setLang] = useState<Lang>(() => detectInitialLang());
   const t = COPY[lang];
+  const langMeta = getLangMeta(lang);
 
   // Act I interactive protest state
   const [userClicks, setUserClicks] = useState<number>(() => {
@@ -53,6 +159,13 @@ export function App() {
   const [appealReply, setAppealReply] = useState<string | null>(null);
   const [stampKey, setStampKey] = useState<number>(0);
 
+  // Sync <html lang>, dir, and title
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = langMeta.dir;
+    document.title = t.pageTitle;
+  }, [lang, langMeta.dir, t.pageTitle]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, String(userClicks));
@@ -79,6 +192,22 @@ export function App() {
     }
     return badge;
   }, [t.milestones, userClicks]);
+
+  const handleSelectLang = (next: Lang) => {
+    setLang(next);
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+    if (appealReply) {
+      setAppealReply(
+        appealCount >= 5
+          ? COPY[next].appealLimitReply
+          : COPY[next].appealReplies[(Math.max(1, appealCount) - 1) % COPY[next].appealReplies.length],
+      );
+    }
+  };
 
   const handleVentClick = () => {
     setUserClicks((c) => c + 1);
@@ -128,31 +257,20 @@ export function App() {
     return `${h}:${pad(m)}:${pad(s)}`;
   };
 
-  const toggleLang = () => {
-    const next: Lang = lang === 'zh' ? 'en' : 'zh';
-    setLang(next);
-    if (appealReply) {
-      setAppealReply(
-        appealCount >= 5
-          ? COPY[next].appealLimitReply
-          : COPY[next].appealReplies[(Math.max(1, appealCount) - 1) % COPY[next].appealReplies.length],
-      );
-    }
-  };
-
   const sessionPercent = quotaStatus === 'idle' ? 94 : 100;
   const weeklyPercent = quotaStatus === 'idle' ? 97 : 100;
 
   return (
-    <div id="top" className="min-h-screen w-full overflow-x-hidden">
+    <div id="top" dir={langMeta.dir} className="min-h-screen w-full overflow-x-hidden">
       {/* ==================== ACT I: BLACK/RED BRUTALIST PROTEST ==================== */}
-      <div className="bg-[#09090b] text-[#f5f5f4] brutalist-grid-bg relative">
+      <div className="brutalist-grid-bg relative bg-[#09090b] text-[#f5f5f4]">
         {/* Sticky Top Bar */}
         <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-[#09090b]/88 backdrop-blur-md">
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
             <div className="flex items-center gap-3">
               <a
                 href="#top"
+                dir="ltr"
                 className="font-mono-code text-xs font-bold tracking-[0.18em] text-zinc-100 sm:text-sm"
               >
                 DUANYD.COM
@@ -171,20 +289,13 @@ export function App() {
               >
                 {t.navJumpSatire}
               </a>
-              <button
-                type="button"
-                onClick={toggleLang}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 font-mono-code text-xs font-bold text-zinc-100 transition hover:border-zinc-400 hover:bg-zinc-800"
-              >
-                <Languages className="h-3.5 w-3.5" />
-                {t.navLang}
-              </button>
+              <LanguageDropdown lang={lang} onSelect={handleSelectLang} variant="dark" />
             </div>
           </div>
         </header>
 
         {/* Running Protest Ticker */}
-        <div className="overflow-hidden border-b border-zinc-800 bg-[#111114] py-2">
+        <div dir="ltr" className="overflow-hidden border-b border-zinc-800 bg-[#111114] py-2">
           <div className="animate-marquee flex items-center gap-8 font-mono-code text-[11px] font-bold tracking-[0.14em] text-zinc-400 uppercase">
             {[...t.ticker, ...t.ticker].map((item, idx) => (
               <span key={idx} className="inline-flex items-center gap-8 whitespace-nowrap">
@@ -202,13 +313,16 @@ export function App() {
           <div className="mb-5 flex flex-wrap items-center gap-3 font-mono-code text-xs tracking-[0.14em] text-zinc-400 uppercase">
             <span>{t.heroEyebrow}</span>
             <span className="text-zinc-700">•</span>
-            <span className="text-[#d97757]">HTTP 403 / NO REFUND</span>
+            <span dir="ltr" className="text-[#d97757]">
+              HTTP 403 / NO REFUND
+            </span>
           </div>
 
           <h1
+            dir="ltr"
             className={`font-display text-[clamp(3rem,9.6vw,7.4rem)] leading-[0.9] font-black tracking-[-0.045em] uppercase ${
-              shaking ? 'animate-micro-shake' : ''
-            }`}
+              langMeta.dir === 'rtl' ? 'text-right' : 'text-left'
+            } ${shaking ? 'animate-micro-shake' : ''}`}
           >
             <span className="block">
               FUCK <span className="text-[#d97757]">ANTHROPIC</span>.
@@ -241,7 +355,7 @@ export function App() {
                     {bursts.map((p) => (
                       <span
                         key={p.id}
-                        className="animate-float-burst font-mono-code absolute left-1/2 top-0 whitespace-nowrap text-xs font-extrabold text-[#ff6961] drop-shadow"
+                        className="animate-float-burst font-mono-code absolute top-0 left-1/2 whitespace-nowrap text-xs font-extrabold text-[#ff6961] drop-shadow"
                         style={
                           {
                             '--dx': `${p.dx}px`,
@@ -283,7 +397,7 @@ export function App() {
             </div>
 
             <div className="mt-5 flex items-start gap-3 border-t border-zinc-800/80 pt-4">
-              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#d97757]" />
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#d97757]" />
               <p className="font-mono-code text-sm leading-relaxed text-[#fca5a5] sm:text-[15px]">
                 {activeRoast}
               </p>
@@ -314,7 +428,7 @@ export function App() {
                   className="group flex flex-col justify-between rounded-2xl border border-zinc-800/90 bg-[#121215]/95 p-6 transition hover:border-[#ff3b30]/50 hover:bg-[#161417]"
                 >
                   <div>
-                    <div className="mb-4 flex items-center justify-between">
+                    <div className="mb-4 flex items-center justify-between gap-2">
                       <span className="font-mono-code text-xs font-bold tracking-wider text-[#ff3b30]">
                         {item.num} / {item.tag}
                       </span>
@@ -364,7 +478,7 @@ export function App() {
               <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#d97757]" />
               <span>{t.satireBannerText}</span>
             </span>
-            <span className="font-mono-code rounded bg-white/10 px-2 py-0.5 text-[11px] text-[#f3b69f]">
+            <span dir="ltr" className="font-mono-code rounded bg-white/10 px-2 py-0.5 text-[11px] text-[#f3b69f]">
               {t.satireBannerCode}
             </span>
           </div>
@@ -377,7 +491,7 @@ export function App() {
               <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#191918] text-[#d97757]">
                 <Sparkles className="h-4 w-4" />
               </span>
-              <span className="text-sm font-bold tracking-[0.18em] text-[#191918]">
+              <span dir="ltr" className="text-sm font-bold tracking-[0.18em] text-[#191918]">
                 ANTI-THROPIC
               </span>
             </div>
@@ -385,23 +499,13 @@ export function App() {
               {t.satireNav.map((item, idx) => {
                 const anchors = ['#satire-hero', '#satire-quota', '#satire-appeal', '#satire-dict'];
                 return (
-                  <a
-                    key={item}
-                    href={anchors[idx]}
-                    className="transition hover:text-[#191918]"
-                  >
+                  <a key={item} href={anchors[idx]} className="transition hover:text-[#191918]">
                     {item}
                   </a>
                 );
               })}
             </div>
-            <button
-              type="button"
-              onClick={toggleLang}
-              className="cursor-pointer rounded-lg border border-[#d4ccb9] bg-[#ebe6db] px-3 py-1 font-mono-code text-xs font-semibold text-[#191918] transition hover:bg-[#e1dacb]"
-            >
-              {t.navLang}
-            </button>
+            <LanguageDropdown lang={lang} onSelect={handleSelectLang} variant="light" />
           </div>
         </div>
 
@@ -416,7 +520,7 @@ export function App() {
               <br />
               {t.satireHeroLine2}
             </h2>
-            <p className="mt-3 font-serif-editorial text-lg italic text-[#9c4c30] sm:text-xl">
+            <p dir="ltr" className={`mt-3 font-serif-editorial text-lg italic text-[#9c4c30] sm:text-xl ${langMeta.dir === 'rtl' ? 'text-right' : 'text-left'}`}>
               {t.satireHeroSubEn}
             </p>
             <p className="mt-5 text-base leading-relaxed text-[#4f4c45] sm:text-[17px]">
@@ -427,7 +531,10 @@ export function App() {
           {/* Two Interactive Satire Toys Side by Side */}
           <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Toy 1: Fake $200 Quota Monitor */}
-            <div id="satire-quota" className="flex flex-col justify-between rounded-2xl border border-[#d8d0c0] bg-[#ebe6db] p-6 sm:p-7">
+            <div
+              id="satire-quota"
+              className="flex flex-col justify-between rounded-2xl border border-[#d8d0c0] bg-[#ebe6db] p-6 sm:p-7"
+            >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-editorial text-2xl font-medium text-[#191918]">
@@ -494,7 +601,7 @@ export function App() {
                   {quotaStatus === 'idle' && <p className="m-0">{t.quotaDefaultNote}</p>}
                   {quotaStatus === 'exhausted' && (
                     <div>
-                      <div className="font-mono-code mb-1 text-base font-bold text-[#b91c1c]">
+                      <div dir="ltr" className="font-mono-code mb-1 inline-block text-base font-bold text-[#b91c1c]">
                         COOLDOWN {formatCountdown(countdownSec)}
                       </div>
                       <p className="m-0">{t.quotaHitNote}</p>
@@ -502,7 +609,7 @@ export function App() {
                   )}
                   {quotaStatus === 'banned' && (
                     <div>
-                      <div className="font-mono-code mb-1 text-xs font-bold uppercase text-[#b91c1c]">
+                      <div dir="ltr" className="font-mono-code mb-1 inline-block text-xs font-bold uppercase text-[#b91c1c]">
                         HTTP 403 · ACCOUNT PERMANENTLY DISABLED
                       </div>
                       <p className="m-0">{t.quotaUpgradeNote}</p>
@@ -543,7 +650,10 @@ export function App() {
             </div>
 
             {/* Toy 2: Instant-Reject Appeal Desk */}
-            <div id="satire-appeal" className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#d8d0c0] bg-[#ebe6db] p-6 sm:p-7">
+            <div
+              id="satire-appeal"
+              className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#d8d0c0] bg-[#ebe6db] p-6 sm:p-7"
+            >
               <div>
                 <h3 className="font-serif-editorial text-2xl font-medium text-[#191918]">
                   {t.appealTitle}
@@ -560,7 +670,7 @@ export function App() {
                         key={reason}
                         type="button"
                         onClick={() => setSelectedReason(idx)}
-                        className={`w-full cursor-pointer rounded-xl border px-3.5 py-2.5 text-left text-xs leading-snug transition sm:text-sm ${
+                        className={`w-full cursor-pointer rounded-xl border px-3.5 py-2.5 text-start text-xs leading-snug transition sm:text-sm ${
                           selectedReason === idx
                             ? 'border-[#191918] bg-[#191918] font-medium text-[#f4f1ea]'
                             : 'border-[#d4ccb9] bg-[#f4f1ea] text-[#3f3d37] hover:border-[#a89f8d]'
@@ -642,7 +752,7 @@ export function App() {
         <footer className="border-t border-[#d8d0c0] bg-[#ebe6db]">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
             <div>
-              <div className="font-mono-code text-xs font-bold tracking-[0.16em] text-[#9c4c30]">
+              <div dir="ltr" className="font-mono-code text-xs font-bold tracking-[0.16em] text-[#9c4c30]">
                 DUANYD.COM · FUCK ANTHROPIC · FUCK DARIO
               </div>
               <p className="mt-2 text-sm text-[#4f4c45]">{t.footerQuote}</p>

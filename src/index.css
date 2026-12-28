@@ -1,79 +1,114 @@
 @import "tailwindcss";
 
-:root {
-  --lg-blur: 28px;
-  --lg-tint-alpha: 0.62;
-  --lg-surface-alpha: 0.72;
-  --lg-border-alpha: 0.42;
-}
-
 * {
   box-sizing: border-box;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-html,
-body,
-#root {
-  width: 100%;
-  height: 100dvh;
+html {
+  scroll-behavior: smooth;
+}
+
+body {
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  background-color: #09090b;
+  color: #f5f5f4;
+  overflow-x: hidden;
 }
 
-/* macOS 27 Liquid Glass surface helpers */
-.liquid-glass {
-  backdrop-filter: blur(var(--lg-blur)) saturate(185%);
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(185%);
+.font-display {
+  font-family: "Space Grotesk", "Helvetica Neue", "PingFang SC", sans-serif;
 }
 
-.liquid-glass-subtle {
-  backdrop-filter: blur(calc(var(--lg-blur) * 0.65)) saturate(170%);
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur) * 0.65)) saturate(170%);
+.font-serif-editorial {
+  font-family: "Newsreader", Georgia, "Songti SC", "Noto Serif SC", serif;
 }
 
-/* Custom sleek scrollbars inside simulated clients */
-.mac-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-.mac-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.mac-scroll::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.28);
-  border-radius: 999px;
-}
-
-.mac-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 128, 0.45);
-}
-
-@keyframes dock-bounce {
-  0%, 100% { transform: translateY(0); }
-  30% { transform: translateY(-16px); }
-  55% { transform: translateY(0); }
-  75% { transform: translateY(-7px); }
-}
-
-.animate-dock-bounce {
-  animation: dock-bounce 0.72s cubic-bezier(0.28, 0.84, 0.42, 1);
-}
-
-@keyframes window-pop {
-  from {
-    transform: scale(0.97) translateY(6px);
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0);
   }
-  to {
-    transform: scale(1) translateY(0);
+  100% {
+    transform: translateX(-50%);
   }
 }
 
-.animate-window-pop {
-  animation: window-pop 0.14s cubic-bezier(0.2, 0.9, 0.3, 1);
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 26s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes float-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.85) rotate(var(--rot, 0deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), -78px) scale(1.12) rotate(var(--rot, 0deg));
+  }
+}
+
+.animate-float-burst {
+  animation: float-burst 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes micro-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px) rotate(-0.4deg); }
+  40% { transform: translateX(4px) rotate(0.4deg); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-micro-shake {
+  animation: micro-shake 0.24s ease-in-out;
+}
+
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+.animate-stamp {
+  animation: stamp-slam 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.brutalist-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.hazard-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    #18181b,
+    #18181b 12px,
+    #ff3b30 12px,
+    #ff3b30 24px
+  );
 }
